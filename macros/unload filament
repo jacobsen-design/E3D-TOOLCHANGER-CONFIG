@@ -1,0 +1,21 @@
+; unload_filament.g
+; Filament unload macro for E3D ToolChanger
+
+M83                     ; Set extruder to relative mode
+G91                     ; Relative positioning
+
+; Relieve nozzle pressure
+G1 E-5 F1200            ; Small retract
+
+; Melt zone clearing
+G1 E10 F600             ; Push slightly to soften tip
+
+; Main unload
+G1 E-80 F1200           ; Pull filament out of hotend
+
+; Final retract
+G1 E-40 F2000           ; Pull filament past drive gears
+
+G90                     ; Back to absolute positioning
+
+M117 Filament Unloaded

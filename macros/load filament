@@ -1,0 +1,24 @@
+; load_filament.g
+; Filament load macro for E3D ToolChanger
+
+M83                     ; Set extruder to relative mode
+G91                     ; Relative positioning
+
+
+
+
+; Slow feed to catch filament
+G1 E10 F300             ; Feed 10mm slowly
+
+; Main loading
+G1 E60 F1200            ; Push filament through
+
+; Purge
+G1 E20 F600             ; Purge a bit
+
+; Retract slightly
+G1 E-2 F1200
+
+G90                     ; Back to absolute positioning
+
+M117 Filament Loaded
