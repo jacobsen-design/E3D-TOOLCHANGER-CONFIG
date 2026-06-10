@@ -12,9 +12,12 @@ M116 P2 S5
 G29 S1 P"heightmap.csv"
 
 ; PCF fan on
-M106 P2 R2
+M106 P6 R2
 
 ; Go to wipe tower
-;G10 P2 S200
-;M400
 M98 P"wipe.g" W17 E10
+
+; Restore Z to pre-tool-change height
+if global.tc_z_set
+    G53 G1 Z{global.tc_z} F1000
+    set global.tc_z_set = false

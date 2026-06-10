@@ -22,3 +22,9 @@ G1 C123 F50000
 M400
 
 G1 X150 Y-47 F15000 ; Park
+
+; Ensure no tool is selected in firmware state after homing.
+; Coupler is already unlocked above, so no tool is physically attached.
+; If firmware remembers a previous tool, T-1 runs tfree to sync state.
+T-1
+set global.tc_z_set = false  ; discard any stale Z save from the previous session

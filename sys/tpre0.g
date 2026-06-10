@@ -1,6 +1,9 @@
 ; tpre0.g
 ; called before tool 0 is selected
 
+;Start heating before pickup - reduces wait in tpost
+M104 T0 S{tools[0].active[0]}
+
 ;Unlock Coupler
 M98 P"/macros/Coupler - Unlock"
 

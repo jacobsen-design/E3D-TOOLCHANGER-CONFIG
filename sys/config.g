@@ -147,4 +147,8 @@ M572 D1 S0.1                                              ; T1 V6
 M572 D2 S0.1                                              ; T2 V6
 M572 D3 S0.12                                             ; T3 Hemera
 
+; Globals for Z position save/restore across tool changes
+global tc_z = 0.0
+global tc_z_set = false
+
 M501                                                      ; Load config-override.g

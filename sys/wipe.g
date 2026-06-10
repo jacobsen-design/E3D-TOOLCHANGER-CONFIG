@@ -13,7 +13,7 @@ G0 X-30.5  Y160 F15000
 
 ; Move wiper tower to height
 G0 W{param.W} F600
-M116
+M400
 ; Purge filament
 
 M83
