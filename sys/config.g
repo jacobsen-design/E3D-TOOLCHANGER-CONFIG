@@ -21,7 +21,7 @@ M915 X Y R0 F0
 
 
 M564 H0
-M558 P5 C"z_stop" X0 Y0 Z2 H3 F360 I0 T20000             ; Set Z probe type to switch, axes, dive height + speeds
+M558 P5 C"z_stop" X0 Y0 Z2 H3 F120 T1200 A5 S0.02 I0     ; Set Z probe type to switch, axes, dive height + speeds (slower + averaged for repeatability)
 G31 P200 X0 Y0 Z0.25                                     ; Set Z probe trigger value, offset and trigger height
 
 M557 X25:250 Y75:200 S25                                 ; Define mesh grid
@@ -133,10 +133,10 @@ M950 F8 C"duex.fan3"                                     ; Part cooling fan
 M593 F50                                                 ; Cancel ringing at 50Hz
 
 ; Tool offsets
-G10 P0 X-9 Y39 Z-5.05                                    ; T0
+G10 P0 X-9 Y39 Z-5.55                                    ; T0
 G10 P1 X-9 Y39 Z-5.25                                    ; T1
-G10 P2 X-9 Y39 Z-4.55                                       ; T2
-G10 P3 X20 Y43.5 Z-15.6                                  ; T3
+G10 P2 X-9 Y39 Z-5.15                                       ; T2
+G10 P3 X20 Y43.5 Z-20.45                                 ; T3
 
 ; Deselect tools
 T-1
