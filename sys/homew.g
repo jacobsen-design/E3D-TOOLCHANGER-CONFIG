@@ -1,12 +1,11 @@
 ; homew.g
 ; called to home the W axis (wiper)
 
-;crashw
-G92 W20
-M913 W40		; W MOTOR TO 40% CURRENT
-G1 W-20 F5000  ; drive the W-axis to the stop
-M913 W100			; W MOTOR TO 100% CURRENT
-G1 W1 F50000
+G92 W20			; assume we start at the far end of travel
+M913 W40		; W MOTOR TO 40% CURRENT - reduce force for crash-homing
+G1 W0 F600		; drive down to the bottom stop
+G1 W1 F600		; back off slightly from the stop
+M913 W100		; W MOTOR TO 100% CURRENT - restore full current
 G92 W0
 
 
