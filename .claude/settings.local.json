@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:docs.duet3d.com)",
+      "WebFetch(domain:forum.duet3d.com)",
+      "WebFetch(domain:web.archive.org)",
+      "WebFetch(domain:r.jina.ai)",
+      "Bash(grep -n -B5 -A15 \"^T1$\" \"/home/ezeren/Documents/E3D-TOOLCHANGER-CONFIG/gcodes/Cube_PLA_2m26s.gcode\")"
+    ]
+  }
+}
