@@ -15,7 +15,7 @@ G29 S1 P"heightmap.csv"
 M106 P2 R2
 
 ; Go to wipe tower
-M98 P"wipe.g" W17 E10
+M98 P"wipe.g" W17 E20
 
 ; Restore Z to pre-tool-change height
 if global.tc_z_set
