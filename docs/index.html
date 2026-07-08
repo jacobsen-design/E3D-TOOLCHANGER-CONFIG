@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pocket Maps</title>
+<meta name="description" content="Offline-friendly phone maps with turn-by-turn navigation">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+  :root {
+    --bg: #101418; --panel: #1a2027; --panel2: #232b34; --text: #f2f5f7;
+    --muted: #9db0bd; --accent: #2f81f7; --good: #2ea44f; --bad: #d64545;
+    --radius: 14px; --shadow: 0 4px 18px rgba(0,0,0,.45);
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+  #map { position: fixed; inset: 0; background: #0d1114; }
+
+  /* ---- search bar ---- */
+  #searchbar {
+    position: fixed; top: calc(10px + var(--safe-top)); left: 10px; right: 64px; z-index: 1000;
+    display: flex; gap: 8px;
+  }
+  #searchbar input {
+    flex: 1; min-width: 0; padding: 12px 14px; border: 0; border-radius: var(--radius);
+    background: var(--panel); color: var(--text); font-size: 16px; box-shadow: var(--shadow); outline: none;
+  }
+  #searchbar input::placeholder { color: var(--muted); }
+  #searchbar button {
+    width: 48px; border: 0; border-radius: var(--radius); background: var(--accent);
+    color: #fff; font-size: 18px; box-shadow: var(--shadow);
+  }
+  #results {
+    position: fixed; top: calc(62px + var(--safe-top)); left: 10px; right: 64px; z-index: 1000;
+    background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
+    max-height: 45vh; overflow-y: auto; display: none;
+  }
+  #results div { padding: 12px 14px; border-bottom: 1px solid #2c3540; font-size: 14px; }
+  #results div:last-child { border-bottom: 0; }
+  #results div:active { background: var(--panel2); }
+
+  /* ---- floating buttons ---- */
+  .fabs {
+    position: fixed; right: 10px; top: calc(10px + var(--safe-top)); z-index: 1000;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .fab {
+    width: 46px; height: 46px; border: 0; border-radius: 50%;
+    background: var(--panel); color: var(--text); font-size: 20px; box-shadow: var(--shadow);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .fab.active { background: var(--accent); }
+
+  /* ---- bottom sheet ---- */
+  #sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001;
+    background: var(--panel); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.5);
+    padding: 14px 16px calc(14px + var(--safe-bottom)); display: none;
+  }
+  #sheet.show { display: block; }
+  .summary { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .summary .big { font-size: 24px; font-weight: 700; }
+  .summary .sub { color: var(--muted); font-size: 14px; }
+  .btnrow { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 13px 0; border: 0; border-radius: var(--radius); font-size: 16px; font-weight: 600; color: #fff;
+  }
+  .btn.start { background: var(--good); }
+  .btn.ghost { background: var(--panel2); color: var(--text); }
+  .btn.end { background: var(--bad); }
+  #steps { max-height: 34vh; overflow-y: auto; margin: 10px -6px 12px; display: none; }
+  #steps div { padding: 9px 6px; border-bottom: 1px solid #2c3540; font-size: 14px; display: flex; gap: 10px; }
+  #steps .dist { color: var(--muted); white-space: nowrap; min-width: 58px; text-align: right; }
+
+  /* ---- navigation banner ---- */
+  #navbanner {
+    position: fixed; top: calc(10px + var(--safe-top)); left: 10px; right: 10px; z-index: 1002;
+    background: var(--good); color: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 12px 16px; display: none; align-items: center; gap: 14px;
+  }
+  #navbanner.show { display: flex; }
+  #navbanner .arrow { font-size: 34px; line-height: 1; }
+  #navbanner .text { flex: 1; min-width: 0; }
+  #navbanner .dist { font-size: 22px; font-weight: 700; }
+  #navbanner .instr { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #toast {
+    position: fixed; bottom: calc(120px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,.8); color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px;
+    z-index: 2000; display: none; max-width: 84vw; text-align: center;
+  }
+  .leaflet-control-attribution { font-size: 9px !important; opacity: .75; }
+
+  .me-marker { width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    border: 3px solid #fff; box-shadow: 0 0 0 8px rgba(47,129,247,.25); }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="searchbar">
+  <input id="q" type="search" placeholder="Search place or address…" autocomplete="off">
+  <button id="qgo" aria-label="Search">🔍</button>
+</div>
+<div id="results"></div>
+
+<div class="fabs">
+  <button class="fab" id="locate" aria-label="My location">📍</button>
+  <button class="fab" id="profile" aria-label="Travel mode">🚗</button>
+  <button class="fab" id="voice" aria-label="Voice guidance">🔊</button>
+</div>
+
+<div id="navbanner">
+  <div class="arrow" id="nb-arrow">⬆️</div>
+  <div class="text">
+    <div class="dist" id="nb-dist">–</div>
+    <div class="instr" id="nb-instr">–</div>
+  </div>
+</div>
+
+<div id="sheet">
+  <div class="summary">
+    <span class="big" id="sum-time">–</span>
+    <span class="sub" id="sum-dist">–</span>
+    <span class="sub" id="sum-eta"></span>
+  </div>
+  <div id="steps"></div>
+  <div class="btnrow" id="row-plan">
+    <button class="btn ghost" id="btn-steps">Steps</button>
+    <button class="btn ghost" id="btn-clear">Clear</button>
+    <button class="btn start" id="btn-start">Start ▶</button>
+  </div>
+  <div class="btnrow" id="row-nav" style="display:none">
+    <button class="btn end" id="btn-end">End navigation</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+'use strict';
+/* ================= Pocket Maps =================
+   Map: Leaflet + OpenStreetMap tiles
+   Search: Nominatim  |  Routing: OSRM (FOSSGIS)
+   Offline: service worker caches app + map tiles
+================================================= */
+
+const $ = id => document.getElementById(id);
+const toast = (msg, ms = 2600) => {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms);
+};
+
+/* ---------- map ---------- */
+const map = L.map('map', { zoomControl: false }).setView([48.86, 2.35], 4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, crossOrigin: 'anonymous',
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+/* ---------- state ---------- */
+const PROFILES = [
+  { icon: '🚗', name: 'car',  url: 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'  },
+  { icon: '🚲', name: 'bike', url: 'https://routing.openstreetmap.de/routed-bike/route/v1/driving/' },
+  { icon: '🚶', name: 'foot', url: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/' },
+];
+let profileIdx = 0;
+let voiceOn = true;
+let myPos = null;          // {lat, lng, heading, accuracy}
+let meMarker = null, accCircle = null;
+let destMarker = null, routeLine = null;
+let route = null;          // OSRM route object
+let steps = [];            // flattened steps with cumulative start distance
+let navigating = false;
+let follow = false;
+let watchId = null;
+let offRouteCount = 0;
+let spokenFar = -1, spokenNear = -1;   // step indexes already announced
+
+/* ---------- geo helpers ---------- */
+const R = 6371000;
+const rad = d => d * Math.PI / 180;
+function haversine(a, b) {
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const s = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+// nearest point on route polyline: returns {dist (m off route), along (m from start)}
+function projectOnRoute(p, coords, cumul) {
+  let best = { dist: Infinity, along: 0 };
+  const cosLat = Math.cos(rad(p.lat));
+  const px = rad(p.lng) * cosLat * R, py = rad(p.lat) * R;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const ax = rad(coords[i][0]) * cosLat * R,     ay = rad(coords[i][1]) * R;
+    const bx = rad(coords[i+1][0]) * cosLat * R,   by = rad(coords[i+1][1]) * R;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx*dx + dy*dy;
+    let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx, qy = ay + t * dy;
+    const d = Math.hypot(px - qx, py - qy);
+    if (d < best.dist) best = { dist: d, along: cumul[i] + t * (cumul[i+1] - cumul[i]) };
+  }
+  return best;
+}
+const fmtDist = m => m >= 1000 ? (m/1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.round(m/10)*10 + ' m';
+const fmtDur = s => {
+  const h = Math.floor(s/3600), m = Math.round((s % 3600)/60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+};
+
+/* ---------- location ---------- */
+function updateMe(pos) {
+  myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude,
+            heading: pos.coords.heading, accuracy: pos.coords.accuracy };
+  const ll = [myPos.lat, myPos.lng];
+  if (!meMarker) {
+    meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me-marker"></div>',
+      iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 900 }).addTo(map);
+    accCircle = L.circle(ll, { radius: myPos.accuracy, weight: 0, fillColor: '#2f81f7', fillOpacity: .12 }).addTo(map);
+    map.setView(ll, 16);
+  } else {
+    meMarker.setLatLng(ll);
+    accCircle.setLatLng(ll).setRadius(myPos.accuracy);
+  }
+  if (follow) map.setView(ll, navigating ? Math.max(map.getZoom(), 16) : map.getZoom(), { animate: true });
+  if (navigating) navTick();
+}
+function startWatch() {
+  if (watchId != null) return;
+  if (!navigator.geolocation) { toast('Geolocation not supported'); return; }
+  watchId = navigator.geolocation.watchPosition(updateMe,
+    e => toast('GPS: ' + e.message),
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+}
+$('locate').addEventListener('click', () => {
+  follow = true; $('locate').classList.add('active');
+  startWatch();
+  if (myPos) map.setView([myPos.lat, myPos.lng], 16);
+});
+map.on('dragstart', () => { follow = false; $('locate').classList.remove('active'); });
+
+/* ---------- search ---------- */
+async function search(q) {
+  if (!q.trim()) return;
+  toast('Searching…', 1200);
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=' + encodeURIComponent(q);
+    const res = await fetch(url, { headers: { 'Accept-Language': navigator.language || 'en' } });
+    const data = await res.json();
+    const box = $('results');
+    box.innerHTML = '';
+    if (!data.length) { toast('No results'); return; }
+    data.forEach(r => {
+      const div = document.createElement('div');
+      div.textContent = r.display_name;
+      div.addEventListener('click', () => {
+        box.style.display = 'none';
+        $('q').blur();
+        setDestination(L.latLng(+r.lat, +r.lon), r.display_name.split(',')[0]);
+      });
+      box.appendChild(div);
+    });
+    box.style.display = 'block';
+  } catch (e) { toast('Search failed — offline?'); }
+}
+$('qgo').addEventListener('click', () => search($('q').value));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') search($('q').value); });
+$('q').addEventListener('input', () => { if (!$('q').value) $('results').style.display = 'none'; });
+map.on('click', () => $('results').style.display = 'none');
+
+/* ---------- destination & routing ---------- */
+function setDestination(latlng, label) {
+  if (destMarker) destMarker.remove();
+  destMarker = L.marker(latlng).addTo(map);
+  if (label) destMarker.bindPopup(label);
+  map.setView(latlng, Math.max(map.getZoom(), 14));
+  if (myPos) fetchRoute();
+  else {
+    toast('Getting your location…');
+    startWatch();
+    navigator.geolocation.getCurrentPosition(p => { updateMe(p); fetchRoute(); },
+      () => toast('Need your location to route. Enable GPS.'), { enableHighAccuracy: true, timeout: 15000 });
+  }
+}
+map.on('contextmenu', e => setDestination(e.latlng, 'Dropped pin'));   // long-press on mobile
+
+async function fetchRoute(silent) {
+  if (!myPos || !destMarker) return;
+  const d = destMarker.getLatLng();
+  const url = PROFILES[profileIdx].url +
+    `${myPos.lng},${myPos.lat};${d.lng},${d.lat}?overview=full&geometries=geojson&steps=true`;
+  if (!silent) toast('Routing…', 1500);
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.code !== 'Ok' || !data.routes.length) { toast('No route found'); return; }
+    applyRoute(data.routes[0]);
+  } catch (e) { toast('Routing failed — check connection'); }
+}
+
+function applyRoute(r) {
+  route = r;
+  const coords = r.geometry.coordinates;          // [lng,lat]
+  // cumulative distance along geometry
+  route._cumul = [0];
+  for (let i = 1; i < coords.length; i++) {
+    route._cumul.push(route._cumul[i-1] + haversine(
+      { lat: coords[i-1][1], lng: coords[i-1][0] },
+      { lat: coords[i][1], lng: coords[i][0] }));
+  }
+  // flatten steps with start distance along route
+  steps = [];
+  let acc = 0;
+  r.legs.forEach(leg => leg.steps.forEach(st => {
+    steps.push({ startDist: acc, ...describeStep(st) });
+    acc += st.distance;
+  }));
+
+  if (routeLine) routeLine.remove();
+  routeLine = L.geoJSON(r.geometry, { style: { color: '#2f81f7', weight: 6, opacity: .85 } }).addTo(map);
+  if (!navigating) {
+    map.fitBounds(routeLine.getBounds(), { padding: [50, 120] });
+    showPlanSheet();
+  }
+  spokenFar = spokenNear = -1;
+  offRouteCount = 0;
+}
+
+function showPlanSheet() {
+  $('sum-time').textContent = fmtDur(route.duration);
+  $('sum-dist').textContent = fmtDist(route.distance);
+  $('sum-eta').textContent = 'ETA ' + new Date(Date.now() + route.duration*1000)
+      .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const box = $('steps');
+  box.innerHTML = '';
+  steps.forEach(s => {
+    const div = document.createElement('div');
+    div.innerHTML = `<span>${s.arrow}</span><span style="flex:1">${s.text}</span><span class="dist">${s.dist ? fmtDist(s.dist) : ''}</span>`;
+    box.appendChild(div);
+  });
+  $('row-plan').style.display = 'flex';
+  $('row-nav').style.display = 'none';
+  $('sheet').classList.add('show');
+}
+
+/* ---------- OSRM step → human instruction ---------- */
+const ARROWS = { left: '⬅️', right: '➡️', 'slight left': '↖️', 'slight right': '↗️',
+  'sharp left': '↩️', 'sharp right': '↪️', straight: '⬆️', uturn: '🔃' };
+function describeStep(st) {
+  const m = st.maneuver, mod = m.modifier || 'straight';
+  const road = st.name ? ' onto ' + st.name : '';
+  let text, arrow = ARROWS[mod] || '⬆️';
+  switch (m.type) {
+    case 'depart':   text = 'Head ' + (mod !== 'straight' ? mod : 'out') + (st.name ? ' on ' + st.name : ''); arrow = '🏁'; break;
+    case 'arrive':   text = 'Arrive at your destination' + (mod && mod !== 'straight' ? ', on the ' + mod : ''); arrow = '📍'; break;
+    case 'roundabout': case 'rotary':
+      text = 'At the roundabout take exit ' + (m.exit || 1) + road; arrow = '🔄'; break;
+    case 'exit roundabout': text = 'Exit the roundabout' + road; arrow = '🔄'; break;
+    case 'merge':    text = 'Merge ' + mod + road; break;
+    case 'on ramp':  text = 'Take the ramp ' + mod + road; break;
+    case 'off ramp': text = 'Take the exit ' + mod + road; break;
+    case 'fork':     text = 'Keep ' + mod + ' at the fork' + road; break;
+    case 'end of road': text = 'At the end of the road turn ' + mod + road; break;
+    case 'continue': case 'new name':
+      text = mod === 'straight' ? 'Continue' + (st.name ? ' on ' + st.name : '') : 'Turn ' + mod + road; break;
+    default:         text = mod === 'straight' ? 'Continue straight' + road : 'Turn ' + mod + road;
+  }
+  return { text, arrow, dist: st.distance, loc: { lat: m.location[1], lng: m.location[0] } };
+}
+
+/* ---------- navigation ---------- */
+function speak(txt) {
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = 'en-US';
+  speechSynthesis.speak(u);
+}
+
+function startNav() {
+  if (!route) return;
+  navigating = true; follow = true;
+  $('locate').classList.add('active');
+  $('navbanner').classList.add('show');
+  $('row-plan').style.display = 'none';
+  $('row-nav').style.display = 'flex';
+  $('steps').style.display = 'none';
+  startWatch();
+  if (myPos) map.setView([myPos.lat, myPos.lng], 17);
+  speak('Navigation started. ' + (steps[0] ? steps[0].text : ''));
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => window._wl = l).catch(()=>{}); } catch(e){}
+  navTick();
+}
+function endNav(msg) {
+  navigating = false;
+  $('navbanner').classList.remove('show');
+  $('row-plan').style.display = 'flex';
+  $('row-nav').style.display = 'none';
+  if (window._wl) { window._wl.release().catch(()=>{}); window._wl = null; }
+  if (msg) { speak(msg); toast(msg); }
+}
+
+function navTick() {
+  if (!navigating || !route || !myPos) return;
+  const coords = route.geometry.coordinates;
+  const proj = projectOnRoute(myPos, coords, route._cumul);
+
+  // off-route detection → reroute
+  const tolerance = Math.max(40, (myPos.accuracy || 0) * 1.5);
+  if (proj.dist > tolerance) {
+    if (++offRouteCount >= 3) {
+      offRouteCount = 0;
+      toast('Rerouting…');
+      speak('Rerouting');
+      fetchRoute(true);
+      return;
+    }
+  } else offRouteCount = 0;
+
+  // find current/next step from progress along route
+  let idx = 0;
+  while (idx < steps.length - 1 && steps[idx + 1].startDist <= proj.along + 5) idx++;
+  const next = steps[Math.min(idx + 1, steps.length - 1)];
+  const distToNext = Math.max(0, next.startDist - proj.along);
+  const remaining = route.distance - proj.along;
+  const remainSec = route.duration * (remaining / route.distance);
+
+  // arrival
+  if (idx >= steps.length - 1 || remaining < 20) {
+    $('nb-arrow').textContent = '📍';
+    $('nb-dist').textContent = 'Arrived';
+    $('nb-instr').textContent = 'You have reached your destination';
+    endNav('You have arrived at your destination.');
+    return;
+  }
+
+  $('nb-arrow').textContent = next.arrow;
+  $('nb-dist').textContent = fmtDist(distToNext);
+  $('nb-instr').textContent = next.text;
+  $('sum-time').textContent = fmtDur(remainSec);
+  $('sum-dist').textContent = fmtDist(remaining);
+  $('sum-eta').textContent = 'ETA ' + new Date(Date.now() + remainSec*1000)
+      .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // voice announcements: far (~300 m for car / 120 m otherwise) and near (~40 m)
+  const farAt = profileIdx === 0 ? 300 : 120;
+  const nextIdx = idx + 1;
+  if (distToNext <= farAt && distToNext > 60 && spokenFar < nextIdx) {
+    spokenFar = nextIdx;
+    speak('In ' + fmtDist(distToNext).replace('km', 'kilometers').replace(' m', ' meters') + ', ' + next.text);
+  } else if (distToNext <= 45 && spokenNear < nextIdx) {
+    spokenNear = nextIdx; spokenFar = Math.max(spokenFar, nextIdx);
+    speak(next.text);
+  }
+}
+
+/* ---------- controls ---------- */
+$('btn-start').addEventListener('click', startNav);
+$('btn-end').addEventListener('click', () => endNav('Navigation ended.'));
+$('btn-clear').addEventListener('click', () => {
+  endNav();
+  if (routeLine) routeLine.remove(), routeLine = null;
+  if (destMarker) destMarker.remove(), destMarker = null;
+  route = null; steps = [];
+  $('sheet').classList.remove('show');
+});
+$('btn-steps').addEventListener('click', () => {
+  const s = $('steps');
+  s.style.display = s.style.display === 'block' ? 'none' : 'block';
+});
+$('profile').addEventListener('click', () => {
+  profileIdx = (profileIdx + 1) % PROFILES.length;
+  $('profile').textContent = PROFILES[profileIdx].icon;
+  toast('Mode: ' + PROFILES[profileIdx].name);
+  if (route) fetchRoute();
+});
+$('voice').addEventListener('click', () => {
+  voiceOn = !voiceOn;
+  $('voice').textContent = voiceOn ? '🔊' : '🔇';
+  $('voice').classList.toggle('active', voiceOn);
+  if (!voiceOn) speechSynthesis.cancel();
+  toast(voiceOn ? 'Voice on' : 'Voice off');
+});
+
+/* ---------- boot ---------- */
+startWatch();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

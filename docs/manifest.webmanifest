@@ -1,0 +1,15 @@
+{
+  "name": "Pocket Maps",
+  "short_name": "Pocket Maps",
+  "description": "Maps and turn-by-turn navigation that lives on your phone",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
